@@ -36,7 +36,7 @@
       statusEl.innerText = "Подключение к серверу...";
 
       // Стандартный порт 443 — работает на любом мобильном интернете
-      const broker = "wss://" + "mqtt.eclipseprojects.io:443/mqtt";
+      const broker = "wss://mqtt.eclipseprojects.io:443/mqtt";
       const client = mqtt.connect(broker);
 
       client.on('connect', () => {
