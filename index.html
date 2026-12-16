@@ -4,7 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Отправка фото журнала</title>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script>
+    const s = document.createElement('script');
+    s.src = 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';
+    document.head.appendChild(s);
+  </script>
   <style>
     body { font-family: sans-serif; text-align: center; padding: 30px 15px; background: #f4f6f8; }
     .btn { display: inline-block; width: 100%; max-width: 320px; padding: 20px; font-size: 20px; 
@@ -22,57 +26,51 @@
   <div id="status">Подключение к компьютеру...</div>
 
   <script>
-    const urlParams = new URLSearchParams(window.location.search);
-    const targetId = urlParams.get('id');
-    const statusEl = document.getElementById('status');
-    const btn = document.getElementById('uploadBtn');
+    window.addEventListener('load', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const roomId = urlParams.get('id');
+      const statusEl = document.getElementById('status');
+      const btn = document.getElementById('uploadBtn');
 
-    if (!targetId) {
-      statusEl.innerText = "Ошибка: отсканируйте QR-код заново.";
-    } else {
-      const peer = new Peer({
-  config: {
-        iceServers: [
-      { urls: 'stun:stun.l.' + 'google.com:19302' },
-      { urls: 'stun:stun1.l.' + 'google.com:19302' }
-    ]
-  }
-});
+      if (!roomId) {
+        statusEl.innerText = "Ошибка: отсканируйте QR-код заново.";
+        return;
+      }
 
-      peer.on('open', () => {
-        const conn = peer.connect(targetId);
-        conn.on('open', () => {
-          statusEl.innerText = "Готово! Нажмите кнопку выше.";
-          btn.style.opacity = "1";
-          btn.style.pointerEvents = "auto";
-        });
+      const broker = 'wss://broker.' + 'https://hivemq.com';
+      const client = mqtt.connect(broker);
 
-        document.getElementById('cameraInput').addEventListener('change', (e) => {
-          const file = e.target.files[0];
-          if (!file) return;
-          statusEl.innerText = "Сжимаем и отправляем...";
-
-          const reader = new FileReader();
-          reader.onload = (event) => {
-            const img = new Image();
-            img.onload = () => {
-              const canvas = document.createElement('canvas');
-              const maxWidth = 1600;
-              const scale = Math.min(1, maxWidth / img.width);
-              canvas.width = img.width * scale;
-              canvas.height = img.height * scale;
-              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-              
-              const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-              conn.send(compressedDataUrl);
-              statusEl.innerText = "✅ Фото отправлено! Можете закрыть страницу.";
-            };
-            img.src = event.target.result;
-          };
-          reader.readAsDataURL(file);
-        });
+      client.on('connect', () => {
+        statusEl.innerText = "Готово! Нажмите кнопку выше.";
+        btn.style.opacity = "1";
+        btn.style.pointerEvents = "auto";
       });
-    }
+
+      document.getElementById('cameraInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        statusEl.innerText = "Сжимаем и отправляем...";
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxWidth = 1400;
+            const scale = Math.min(1, maxWidth / img.width);
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+
+            const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
+            client.publish(roomId, compressedDataUrl);
+            statusEl.innerText = "✅ Фото отправлено! Можете закрыть страницу.";
+          };
+          img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    });
   </script>
 </body>
 </html>
