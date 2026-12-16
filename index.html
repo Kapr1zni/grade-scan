@@ -1,1 +1,70 @@
-const SCANNER_PAGE_URL = "https://github.io";
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Отправка фото журнала</title>
+  <script src="https://unpkg.com"></script>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 30px 15px; background: #f4f6f8; }
+    .btn { display: inline-block; width: 100%; max-width: 320px; padding: 20px; font-size: 20px; 
+           font-weight: bold; color: #fff; background: #1a73e8; border-radius: 12px; cursor: pointer; }
+    #status { margin-top: 20px; font-size: 16px; color: #333; }
+    input[type="file"] { display: none; }
+  </style>
+</head>
+<body>
+  <h2>Передача фото на компьютер</h2>
+  <label class="btn" id="uploadBtn" style="opacity: 0.5; pointer-events: none;">
+    📷 Сделать фото журнала
+    <input type="file" id="cameraInput" accept="image/*" capture="environment">
+  </label>
+  <div id="status">Подключение к компьютеру...</div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetId = urlParams.get('id');
+    const statusEl = document.getElementById('status');
+    const btn = document.getElementById('uploadBtn');
+
+    if (!targetId) {
+      statusEl.innerText = "Ошибка: отсканируйте QR-код заново.";
+    } else {
+      const peer = new Peer();
+      peer.on('open', () => {
+        const conn = peer.connect(targetId);
+        conn.on('open', () => {
+          statusEl.innerText = "Готово! Нажмите кнопку выше.";
+          btn.style.opacity = "1";
+          btn.style.pointerEvents = "auto";
+        });
+
+        document.getElementById('cameraInput').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          statusEl.innerText = "Сжимаем и отправляем...";
+
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              const maxWidth = 1600;
+              const scale = Math.min(1, maxWidth / img.width);
+              canvas.width = img.width * scale;
+              canvas.height = img.height * scale;
+              canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+              
+              const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+              conn.send(compressedDataUrl);
+              statusEl.innerText = "✅ Фото отправлено! Можете закрыть страницу.";
+            };
+            img.src = event.target.result;
+          };
+          reader.readAsDataURL(file);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
