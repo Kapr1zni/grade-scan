@@ -4,16 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Отправка фото журнала</title>
-  <script>
-    const s = document.createElement('script');
-    s.src = 'https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js';
-    document.head.appendChild(s);
-  </script>
   <style>
     body { font-family: sans-serif; text-align: center; padding: 30px 15px; background: #f4f6f8; }
     .btn { display: inline-block; width: 100%; max-width: 320px; padding: 20px; font-size: 20px; 
            font-weight: bold; color: #fff; background: #1a73e8; border-radius: 12px; cursor: pointer; }
-    #status { margin-top: 20px; font-size: 16px; color: #333; }
+    #status { margin-top: 20px; font-size: 16px; color: #333; font-weight: bold; }
     input[type="file"] { display: none; }
   </style>
 </head>
@@ -23,32 +18,45 @@
     📷 Сделать фото журнала
     <input type="file" id="cameraInput" accept="image/*" capture="environment">
   </label>
-  <div id="status">Подключение к компьютеру...</div>
+  <div id="status">Загрузка библиотеки связи...</div>
 
   <script>
-    window.addEventListener('load', () => {
+    const statusEl = document.getElementById('status');
+    const btn = document.getElementById('uploadBtn');
+
+    function startApp() {
       const urlParams = new URLSearchParams(window.location.search);
       const roomId = urlParams.get('id');
-      const statusEl = document.getElementById('status');
-      const btn = document.getElementById('uploadBtn');
 
       if (!roomId) {
         statusEl.innerText = "Ошибка: отсканируйте QR-код заново.";
         return;
       }
 
-      const broker = 'wss://broker.https://hivemq.com';
+      statusEl.innerText = "Подключение к серверу...";
+
+      // Стандартный порт 443 — работает на любом мобильном интернете
+      const broker = "wss://" + "mqtt.eclipseprojects.io:443/mqtt";
       const client = mqtt.connect(broker);
 
       client.on('connect', () => {
+        // Сообщаем компьютеру, что телефон на связи
+        client.publish(roomId + "/ping", "hello");
+        statusEl.style.color = "#2e7d32";
         statusEl.innerText = "Готово! Нажмите кнопку выше.";
         btn.style.opacity = "1";
         btn.style.pointerEvents = "auto";
       });
 
+      client.on('error', (err) => {
+        statusEl.style.color = "#d32f2f";
+        statusEl.innerText = "Ошибка сети: " + err.message;
+      });
+
       document.getElementById('cameraInput').addEventListener('change', (e) => {
         const file = e.target.files[0];
         if (!file) return;
+        statusEl.style.color = "#1976d2";
         statusEl.innerText = "Сжимаем и отправляем...";
 
         const reader = new FileReader();
@@ -63,14 +71,30 @@
             canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
 
             const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.75);
-            client.publish(roomId, compressedDataUrl);
-            statusEl.innerText = "✅ Фото отправлено! Можете закрыть страницу.";
+            // Отправляем в топик roomId + "/photo" (совпадает с новым popup.js)
+            client.publish(roomId + "/photo", compressedDataUrl, { qos: 1 }, () => {
+              statusEl.style.color = "#2e7d32";
+              statusEl.innerText = "✅ Фото отправлено на ПК! Можете закрыть страницу.";
+            });
           };
           img.src = event.target.result;
         };
         reader.readAsDataURL(file);
       });
-    });
+    }
+
+    // Надёжная загрузка MQTT с запасным сервером на случай сбоя первого
+    const s = document.createElement('script');
+    s.src = "https://" + "cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js";
+    s.onload = startApp;
+    s.onerror = () => {
+      const s2 = document.createElement('script');
+      s2.src = "https://" + "unpkg.com/mqtt@5.10.1/dist/mqtt.min.js";
+      s2.onload = startApp;
+      s2.onerror = () => { statusEl.innerText = "Не удалось загрузить библиотеку. Проверьте интернет."; };
+      document.head.appendChild(s2);
+    };
+    document.head.appendChild(s);
   </script>
 </body>
 </html>
