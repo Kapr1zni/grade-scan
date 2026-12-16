@@ -37,7 +37,9 @@
 
       // Стандартный порт 443 — работает на любом мобильном интернете
       const host = "broker.hivemq.com";
-      const broker = "wss://host:8884/mqtt";
+      const broker = "wss://" + host + ":8884/mqtt";
+      const client = mqtt.connect(broker);
+
 
       client.on('connect', () => {
         // Сообщаем компьютеру, что телефон на связи
